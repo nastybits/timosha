@@ -1,0 +1,30 @@
+#!/bin/sh
+# Local test double. No commands outside the shell are available in PATH.
+set -eu
+[ "$TMPDIR" = "$TMP" ] && [ "$TMP" = "$TEMP" ] || exit 3
+[ "$CARGO_TARGET_DIR" = "$TMPDIR/target" ] || exit 4
+[ "$CARGO_BUILD_BUILD_DIR" = "$CARGO_TARGET_DIR" ] || exit 5
+[ "$ASSISTANT_DATA_DIR" = "$TMPDIR/data" ] || exit 6
+[ -d "$ASSISTANT_DATA_DIR" ] && [ -d "$CARGO_TARGET_DIR" ] || exit 7
+if [ -n "${MOCK_INVALID_EXIT:-}" ]; then
+    case "$*" in
+        fmt*|clippy*|test*) exit 0 ;;
+        "run --quiet --frozen -- profile validate dima") echo dima; exit 0 ;;
+        "run --quiet --frozen -- profile validate aa//") echo invalid >&2; exit "$MOCK_INVALID_EXIT" ;;
+        "run --quiet --frozen -- unknown") echo unknown >&2; exit 2 ;;
+        *) exit 101 ;;
+    esac
+fi
+case "$1" in
+    fmt) printf '%s\n' "$TMPDIR" fmt; exit 17 ;;
+    clippy) echo clippy; exit 18 ;;
+    test) echo test ;;
+    run)
+        if [ "$2" = "--quiet" ]; then
+            printf '%s\n' "$TMPDIR" "$*"
+        else
+            printf '%s\n' "$TMPDIR" "$@"
+        fi
+        exit 23 ;;
+    *) exit 8 ;;
+esac

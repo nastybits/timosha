@@ -1,0 +1,44 @@
+#!/bin/sh
+# Build the dependency-free launcher without installing anything into PATH.
+set -eu
+umask 077
+unset CDPATH
+cd -P "$(dirname "$0")"
+root=$(pwd -P)
+base="$root/.tmp"
+if [ ! -e "$base" ] && [ ! -L "$base" ]; then
+    mkdir "$base" || [ -d "$base" ]
+fi
+if [ -L "$base" ] || [ ! -d "$base" ] || [ "$(cd -P "$base" && pwd -P)" != "$base" ]; then
+    echo "agent: unsafe directory: $base" >&2
+    exit 1
+fi
+
+boot=$(mktemp -d "$base/bootstrap-XXXXXXXXXX")
+safe_boot() {
+    [ ! -L "$base" ] && [ ! -L "$boot" ] && [ "$boot" -ef . ] &&
+        [ "$(pwd -P)" = "$boot" ]
+}
+clean_boot_files() {
+    safe_boot || return 1
+    # macOS developer tools can cache tool lookups in TMPDIR during linking.
+    for file in ./agent ./xcrun_db; do
+        [ ! -L "$file" ] || return 1
+        if [ -f "$file" ]; then
+            unlink "$file" || return 1
+        fi
+    done
+    rmdir "$boot"
+}
+cleanup() {
+    if ! clean_boot_files; then
+        echo "agent: could not safely clean $boot" >&2
+        exit 1
+    fi
+}
+cd -P "$boot"
+trap cleanup EXIT
+safe_boot
+export TMPDIR="$boot" TMP="$boot" TEMP="$boot" RUSTUP_AUTO_INSTALL=0
+rustc --edition=2024 "$root/.agents/tools/src/main.rs" -o ./agent
+(cd "$root" && "$boot/agent" "$@")

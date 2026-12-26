@@ -1,0 +1,10 @@
+/target/
+/.tmp/
+/.plan/
+/.agents/*
+!/.agents/tools/
+/.agents/tools/*
+!/.agents/tools/Cargo.toml
+!/.agents/tools/Cargo.lock
+!/.agents/tools/src/
+!/.agents/tools/tests/
